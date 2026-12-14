@@ -1,5 +1,6 @@
 // Practice gate and section completion rules (BUILD_PLAN §6). Always derived from stored results.
 import { db } from "./db.js";
+import { logEvent } from "./track.js";
 
 export const PASS = 0.8;
 
@@ -70,6 +71,7 @@ export async function recordItem(itemId, score, response) {
   const entry = { score, response, at: new Date().toISOString() };
   const next = { best: Math.max(prev.best, score), last: score, history: [...prev.history, entry].slice(-20) };
   await db.put("itemResults", next, itemId);
+  logEvent("item", { itemId, score: Math.round(score * 100) / 100 });
   window.dispatchEvent(new Event("dp27-progress"));
   return next;
 }

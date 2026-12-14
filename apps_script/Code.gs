@@ -12,6 +12,7 @@
  *     action "progress" → payload = dp27.progress.v1 with a full backup; saves Backups/<studentId>.json
  *     action "feedback" → that student's feedback whose status is "ready" (teacher-only fields removed)
  *     action "restore"  → that student's last backup
+ *     action "activity" → {app, events: [...]}: the practice log for the teacher dashboard (Activity tab; no answer text)
  *   GET  ?path=feedback&studentId=…&pin=…   and   ?path=restore&studentId=…&pin=…   (same answers)
  *   (the path may also be given as /exec/feedback or /exec/restore)
  */
@@ -39,8 +40,11 @@ var HEADERS = {
   Predicted: ['studentId', 'name', 'level', 'P1 mean (last 5)', 'P1 %', 'P1 n', 'P2 mean (last 5)', 'P2 %', 'P2 n',
     'P3 mean (last 5)', 'P3 %', 'P3 n', 'IA mark (/25, entered by teacher)', 'Weighted total %', 'Predicted grade', 'Updated',
     'Automatic marks among those counted'],
-  Settings: ['key', 'value', 'note']
+  Settings: ['key', 'value', 'note'],
+  Activity: ['received', 'time', 'studentId', 'app', 'type', 'sectionId', 'itemId', 'score', 'minutes', 'words', 'kind', 'draft', 'eid']
 };
+
+var EVENT_TYPES = ['open', 'item', 'notes', 'written', 'term', 'time'];
 
 var DEFAULT_SETTINGS = [
   ['weight.HL.P1', 0.20, 'verify against the legacy guide'],
@@ -164,9 +168,52 @@ function handle_(action, body, size) {
   if (action === 'progress') return progress_(student, body.payload, size);
   if (action === 'feedback') return { ok: true, feedback: feedbackFor_(student.studentId) };
   if (action === 'restore') return restore_(student);
+  if (action === 'activity') return { ok: true, saved: activity_(student, body) };
   if (action === 'instantFeedback' && typeof instantFeedback_ === 'function') return instantFeedback_(student, body.payload, size);
   if (action === 'instantFeedback') throw new Error('feedback_off');
   throw new Error('bad_action');
+}
+
+/* ------------------------------------------------------------------ practice log (read by the teacher dashboard) */
+
+/** Saves a batch of practice events for one signed-in student in the Activity tab. Returns the number of rows written. */
+function activity_(student, body) {
+  var events = Array.isArray(body.events) ? body.events.slice(0, 200) : [];
+  var app = clean_(body.app, 30) || 'dp27-history';
+  var now = new Date();
+  var rows = [];
+  events.forEach(function (ev) {
+    if (!ev || EVENT_TYPES.indexOf(ev.type) < 0) return;
+    var t = new Date(ev.t);
+    if (isNaN(t.getTime()) || t.getTime() > now.getTime() + 86400000) t = now;
+    rows.push([now, t, student.studentId, app, ev.type, clean_(ev.sectionId, 40), clean_(ev.itemId, 80), num_(ev.score, 0, 1),
+      num_(ev.minutes, 0, 600), num_(ev.words, 0, 20000), clean_(ev.kind, 12), num_(ev.draft, 0, 99), clean_(ev.eid, 40)]);
+  });
+  if (!rows.length) return 0;
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('SHEET_ID'));
+    var sh = ss.getSheetByName('Activity');
+    if (!sh) { // created the first time it is needed
+      sh = ss.insertSheet('Activity');
+      sh.getRange(1, 1, 1, HEADERS.Activity.length).setValues([HEADERS.Activity]);
+      sh.setFrozenRows(1);
+    }
+    sh.getRange(sh.getLastRow() + 1, 1, rows.length, rows[0].length).setValues(rows);
+  } finally { lock.releaseLock(); }
+  return rows.length;
+}
+
+/** Text from a student device is never trusted: plain characters only, and a cell never starts a formula. */
+function clean_(v, max) {
+  var t = String(v === undefined || v === null ? '' : v).replace(/[^\w .:,\-()\/']/g, '').slice(0, max);
+  return /^[=+\-@]/.test(t) ? "'" + t : t;
+}
+function num_(v, lo, hi) {
+  if (v === '' || v === undefined || v === null) return '';
+  var n = Number(v);
+  return isFinite(n) ? Math.min(hi, Math.max(lo, n)) : '';
 }
 
 /* ------------------------------------------------------------------ authentication */

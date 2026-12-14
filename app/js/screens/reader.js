@@ -1,4 +1,5 @@
 import { el, richText, pct, toast } from "../util.js";
+import { logEvent } from "../track.js";
 import { db } from "../db.js";
 import { content } from "../content.js";
 import { recordItem, PASS, sectionProgress } from "../progress.js";
@@ -74,8 +75,10 @@ export async function reader(id, step) {
     const startBtn = el("button", { type: "button", id: "start-checkpoint" }, "I have read this · take the checkpoint");
     startBtn.addEventListener("click", async () => {
       const r = await getReading(id);
-      if (!r.chunksRead.includes(chunk.chunkId)) r.chunksRead.push(chunk.chunkId);
+      const fresh = !r.chunksRead.includes(chunk.chunkId);
+      if (fresh) r.chunksRead.push(chunk.chunkId);
       await saveReading(id, r);
+      if (fresh) logEvent("notes", { sectionId: id, itemId: chunk.chunkId });
       text.hidden = true; startBtn.hidden = true; cpWrap.hidden = false;
       cpWrap.querySelector("h2")?.focus();
     });

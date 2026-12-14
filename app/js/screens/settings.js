@@ -125,7 +125,7 @@ export async function settings() {
   return el("div", {}, el("h1", {}, "Settings"),
     el("div", { class: "card" }, el("h2", { style: "margin-top:0" }, "Profile"),
       el("p", {}, `Student ID: ${profile.studentId || "not set"}`),
-      sync ? el("p", { class: "small" }, profile.token && !profile.needsSignIn ? "Signed in to the class server." : "Not signed in: your work is kept on this device until you sign in.") : null,
+      sync ? el("p", { class: "small" }, profile.token && !profile.needsSignIn ? "Signed in to the class server. Your teacher can see which sections and questions you practise, your scores and the time you spend." : "Not signed in: your work is kept on this device until you sign in.") : null,
       sync ? null : el("label", { for: "settings-level" }, "Level"), sync ? el("p", {}, `Level: ${profile.level}`) : level,
       el("p", { class: "small" }, el("a", { href: "#/setup" }, sync ? "Sign in again" : "Change student ID"))),
     el("div", { class: "card" }, el("h2", { style: "margin-top:0" }, "Appearance"), el("label", { for: "theme" }, "Theme"), themeSel),

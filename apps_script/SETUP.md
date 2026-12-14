@@ -95,3 +95,15 @@ Edit the code, save, then **Deploy → Manage deployments → ✏️ (edit) → 
 ## What the script can and cannot see
 
 It runs as you, so it can reach your Drive. It only ever touches the **DP27 Practice** folder it created and the Register sheet. Do not share the Register sheet with students: it holds names and predicted grades.
+
+## Practice log for the teacher dashboard (added 14 Dec 2026)
+
+The app sends a practice log: which section and question, the score, chunks read, review cards, minutes of
+active use, and the word count of submitted answers. It is stored in the **Activity** tab of the register
+(created automatically). The dashboard itself lives in the DP28 Economics script and reads this Sheet.
+
+To switch it on in an existing set-up:
+1. In the Apps Script project, replace the contents of `Code.gs` only (leave any other files, such as the
+   automatic-feedback file, as they are). `PARENT_FOLDER_ID` may stay empty: it is only used by `setup()`.
+2. **Deploy → Manage deployments → pencil icon → Version: New version → Deploy.** The address stays the same.
+3. In the Economics Sheet, Settings tab, key `dashboard.sources`, add the line `DP27 History | <ID of this register Sheet>`.

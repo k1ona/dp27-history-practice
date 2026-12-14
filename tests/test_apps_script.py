@@ -93,7 +93,7 @@ def test_setup_creates_folders_tabs_settings_and_trigger(gas):
     for name in ["DP27 Practice", "Submissions", "Feedback", "Backups"]:
         assert name in folders
     tabs = gas.call("Object.values(__gas.sheets)[0].tabs.map(t => t.name)")
-    assert tabs == ["Students", "Submissions", "Feedback", "Progress", "Predicted", "Settings"]
+    assert tabs == ["Students", "Submissions", "Feedback", "Progress", "Predicted", "Settings", "Activity"]
     settings = {r[0]: (r[1], r[2]) for r in gas.tab("Settings")[1:]}
     assert settings["weight.HL.P3"] == (0.35, "verify against the legacy guide")
     assert settings["weight.SL.IA"] == (0.25, "verify against the legacy guide")
@@ -230,3 +230,23 @@ def test_predicted_grades(gas):
     assert s99[12] == 20 and s99[13] == pytest.approx(73.7) and s99[14] == 5
     s98 = next(r for r in gas.call("updatePredicted()") if r[0] == "S98")
     assert s98[6] == "insufficient data" and s98[3] == "insufficient data" and s98[9] == "—", "fewer than 2 marks; SL has no Paper 3"
+
+
+def test_activity_log_is_cleaned_and_needs_a_token(gas):
+    token = login(gas)
+    assert gas.post({"action": "activity", "studentId": "S99", "token": "S99.1.bad", "events": []})["error"] == "bad_credentials"
+    events = [
+        {"eid": "e1", "t": "2026-12-14T05:00:00Z", "type": "item", "sectionId": "P3-16-B4-GLASNOST", "itemId": "P3-16-B4-GLASNOST-C01", "score": 0.5},
+        {"eid": "e2", "t": "nonsense", "type": "item", "sectionId": "=HYPERLINK(1)", "itemId": "<script>x</script>", "score": 99},
+        {"eid": "e3", "t": "2026-12-14T05:01:00Z", "type": "time", "sectionId": "P3-16-B4-GLASNOST", "minutes": 12.5},
+        {"type": "bogus"}, None,
+    ]
+    r = gas.post({"action": "activity", "studentId": "S99", "token": token, "app": "dp27-history", "events": events})
+    assert r == {"ok": True, "saved": 3}
+    rows = gas.tab("Activity")
+    head = rows[0]
+    assert head[:6] == ["received", "time", "studentId", "app", "type", "sectionId"] and len(rows) == 4
+    assert rows[1][head.index("studentId")] == "S99" and rows[1][head.index("score")] == 0.5
+    bad = rows[2]
+    assert not str(bad[head.index("sectionId")]).startswith("=") and "<" not in bad[head.index("itemId")] and bad[head.index("score")] == 1
+    assert rows[3][head.index("minutes")] == 12.5

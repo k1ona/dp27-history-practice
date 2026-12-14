@@ -67,6 +67,7 @@ export async function flush({ force = false } = {}) {
     const now = Date.now();
     const queue = (await db.all("syncQueue")).sort((a, b) => (a.kind === "progress") - (b.kind === "progress") || a.qid - b.qid);
     for (const item of queue) {
+      if (item.kind === "event") continue; // practice-log events go in batches (track.js)
       if (item.failed || (!force && item.nextAt > now)) continue;
       const payload = { ...item.payload };
       if (item.kind === "submit") { payload.studentId = cred.profile.studentId; payload.level = payload.level || cred.profile.level; }
@@ -183,7 +184,7 @@ export async function updateSyncStatus() {
   const pill = document.getElementById("sync-status");
   if (!pill) return;
   const n = await pendingCount();
-  const failed = (await db.all("syncQueue")).filter((q) => q.failed).length;
+  const failed = (await db.all("syncQueue")).filter((q) => q.failed && q.kind !== "event").length;
   const profile = await db.get("profile", "me");
   const enabled = await syncEnabled();
   const online = navigator.onLine;

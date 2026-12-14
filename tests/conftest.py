@@ -149,7 +149,7 @@ class FakeServer:
 
     def __init__(self, fail_submits=0, backup=None, instant_error=None):
         self.pins = {"S99": "4821"}
-        self.calls, self.submissions, self.progress, self.feedback = [], {}, [], []
+        self.calls, self.submissions, self.progress, self.feedback, self.events = [], {}, [], [], []
         self.fail_submits, self.backup, self.instant_error = fail_submits, backup, instant_error
 
     def token(self, sid):
@@ -172,6 +172,9 @@ class FakeServer:
                 return route.fulfill(status=500, body="error")
             self.submissions[body["payload"]["submissionId"]] = body["payload"]
             return self.reply(route, {"ok": True})
+        if a == "activity":
+            self.events.extend(body.get("events", []))
+            return self.reply(route, {"ok": True, "saved": len(body.get("events", []))})
         if a == "progress":
             self.progress.append(body["payload"])
             return self.reply(route, {"ok": True})

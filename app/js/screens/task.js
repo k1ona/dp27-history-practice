@@ -1,4 +1,5 @@
 import { el, uuid, wordCount, labelLine, toast, richText } from "../util.js";
+import { logEvent } from "../track.js";
 import { db } from "../db.js";
 import { content, findQuestion } from "../content.js";
 import { runChecks, copyGuard, modelText, fixedSince } from "../checks/feedback.js";
@@ -146,6 +147,7 @@ export async function writtenTask(id, questionId, taskType, parentId) {
     submit.disabled = true;
     const attempt = await buildAttempt({ id, rec, section, found, questionId, taskType, paper, text, startedAt, parent, profile });
     await db.put("attempts", attempt);
+    logEvent("written", { sectionId: attempt.sectionId, itemId: attempt.questionId, kind: attempt.taskType, words: attempt.wordCount, draft: attempt.draft });
     await db.del("meta", draftKey);
     location.hash = `#/attempt/${attempt.submissionId}/selfcheck`;
   });

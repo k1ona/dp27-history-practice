@@ -3,6 +3,7 @@ import { db, requestPersistence } from "./db.js";
 import { route } from "./router.js";
 import { toast } from "./util.js";
 import { updateSyncStatus, updateInboxBadge, flush } from "./sync.js";
+import { startTracking, flushEvents } from "./track.js";
 
 function applyTheme() {
   let t = null;
@@ -43,6 +44,8 @@ async function boot() {
   updateSyncStatus();
   updateInboxBadge();
   flush({ force: true });
+  startTracking();
+  flushEvents();
 }
 
 boot();

@@ -1,6 +1,7 @@
 // Timed full papers (BUILD_PLAN SS5.3): a shared countdown, several questions, autosave, and no
 // model or feedback shown until the whole paper is handed in.
 import { el, uuid, toast } from "../util.js";
+import { logEvent } from "../track.js";
 import { db } from "../db.js";
 import { content, findQuestion } from "../content.js";
 import { buildAttempt, sourcesBlock } from "./task.js";
@@ -196,6 +197,7 @@ export async function timedWriter(sessionId) {
     }
     for (let i = 0; i < attempts.length - 1; i++) attempts[i].timedNext = attempts[i + 1].submissionId;
     for (const a of attempts) await db.put("attempts", a);
+    for (const a of attempts) logEvent("written", { sectionId: a.sectionId, itemId: a.questionId, kind: a.taskType, words: a.wordCount, draft: a.draft });
     for (const { part } of sections) await db.del("meta", DRAFT_KEY(sessionId, part.questionId));
     session.submittedAt = new Date().toISOString();
     session.autoSubmitted = timeRanOutBeforeSubmit;

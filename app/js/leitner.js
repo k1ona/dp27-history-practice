@@ -1,6 +1,7 @@
 // Leitner spaced-review boxes (BUILD_PLAN SS7): intervals of 1, 3, 7, 14 and 30 days.
 // Keyed by itemId (retrieval items) or factId (evidence-bank cards) in the one "leitner" store.
 import { db } from "./db.js";
+import { logEvent } from "./track.js";
 
 export const BOX_DAYS = [1, 3, 7, 14, 30];
 
@@ -20,5 +21,6 @@ export async function reviewed(id, correct) {
   const dueAt = new Date(Date.now() + BOX_DAYS[box] * 86400000).toISOString();
   const next = { box, dueAt, lastResult: correct ? "correct" : "wrong", lastAt: new Date().toISOString() };
   await db.put("leitner", next, id);
+  logEvent("term", { itemId: id, score: correct ? 1 : 0 });
   return next;
 }

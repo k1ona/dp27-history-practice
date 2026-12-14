@@ -560,3 +560,29 @@ def test_dark_mode(page, site_url):
     open_app(page, site_url)
     bg = page.evaluate("getComputedStyle(document.body).backgroundColor")
     assert bg == "rgb(21, 23, 27)", bg
+
+
+def test_practice_log_reaches_the_server_without_answer_text(browser, site_url, content):
+    """Checked items and read chunks are logged for the teacher dashboard; the log never carries what was typed."""
+    server = FakeServer()
+    context = browser.new_context(service_workers="block")
+    connect(context, server)
+    page = context.new_page()
+    sign_in(page, site_url)
+    page.goto(site_url + f"#/s/{GLASNOST}/read/0")
+    page.fill("#prediction", "Partly: it exposed weaknesses that already existed.")
+    page.click("#save-prediction")
+    wait_main(page, "svg.diagram")
+    page.goto(site_url + f"#/s/{GLASNOST}/read/2")
+    page.click("#start-checkpoint")
+    page.evaluate("import('./js/progress.js').then(m => m.recordItem('%s-C01', 1, 'typed answer'))" % GLASNOST)
+    page.evaluate("import('./js/track.js').then(m => m.flushEvents())")
+    page.wait_for_timeout(800)
+    kinds = {e["type"] for e in server.events}
+    assert {"open", "notes", "item"} <= kinds, kinds
+    item = next(e for e in server.events if e["type"] == "item")
+    assert item["sectionId"] == GLASNOST and item["score"] == 1 and "response" not in item
+    assert "typed answer" not in json.dumps(server.events)
+    left = page.evaluate("import('./js/db.js').then(m => m.db.all('syncQueue')).then(q => q.filter(x => x.kind === 'event').length)")
+    assert left == 0, "sent events must leave the queue"
+    context.close()
